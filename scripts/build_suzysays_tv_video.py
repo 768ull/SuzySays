@@ -355,8 +355,7 @@ def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
                                     "y": frame[3],
                                     "width": frame[4],
                                     "height": frame[5],
-                                    "rotated": bool(frame[6]) if len(frame) > 6 else False,
-                                    "duration_multiplier": frame[9] if len(frame) > 9 else 1,
+                                    "rotation_flag": bool(frame[6]) if len(frame) > 6 else False,
                                 }
                                 for frame in frames
                                 if isinstance(frame, list) and len(frame) >= 6
