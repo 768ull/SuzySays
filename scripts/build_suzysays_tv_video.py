@@ -355,7 +355,8 @@ def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
                                     "y": frame[3],
                                     "width": frame[4],
                                     "height": frame[5],
-                                    "duration_frames": frame[6] if len(frame) > 6 else None,
+                                    "rotated": bool(frame[6]) if len(frame) > 6 else False,
+                                    "duration_multiplier": frame[9] if len(frame) > 9 else 1,
                                 }
                                 for frame in frames
                                 if isinstance(frame, list) and len(frame) >= 6
@@ -407,6 +408,57 @@ def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
                 "error": str(error),
             })
     canvas.save(preview_path, quality=88)
+
+
+    # Verify the packed-frame orientation by showing both possible rotations.
+    if tv_anim_catalog:
+        atlas_map = {name.replace("assets/www/", ""): payload
+                     for name, payload in image_bytes}
+        sample_frames = []
+        wanted = {"Opening", "Hi_1", "HowTo1", "SuzySaysss", "Command",
+                  "Oops1", "Visitor1", "HS1", "Candles1", "Symbols", "Bedroom"}
+        for animation in tv_anim_catalog:
+            if animation["name"] not in wanted or not animation["frames"]:
+                continue
+            sample_frames.append((animation["name"], animation["frames"][0]))
+        sample_w, sample_h = 190, 150
+        cell_w, cell_h = 400, 190
+        columns = 2
+        rows = max(1, len(sample_frames))
+        rotation_canvas = Image.new("RGB", (columns * cell_w, rows * cell_h),
+                                    (24, 24, 24))
+        rotation_draw = ImageDraw.Draw(rotation_canvas)
+        for row, (animation_name, frame_meta) in enumerate(sample_frames):
+            atlas_payload = atlas_map.get(frame_meta["image"])
+            if not atlas_payload:
+                continue
+            with Image.open(BytesIO(atlas_payload)) as atlas:
+                x, y = int(frame_meta["x"]), int(frame_meta["y"])
+                w, h = int(frame_meta["width"]), int(frame_meta["height"])
+                rotated_flag = bool(frame_meta.get("rotated"))
+                if rotated_flag and x + h <= atlas.width and y + w <= atlas.height:
+                    rect = (x, y, x + h, y + w)
+                    raw_crop = atlas.crop(rect)
+                    variants = [
+                        raw_crop.rotate(90, expand=True),
+                        raw_crop.rotate(-90, expand=True),
+                    ]
+                else:
+                    rect = (x, y, x + w, y + h)
+                    raw_crop = atlas.crop(rect)
+                    variants = [raw_crop, raw_crop]
+                for col, variant in enumerate(variants):
+                    thumb = variant.convert("RGBA")
+                    thumb.thumbnail((sample_w, sample_h), Image.Resampling.LANCZOS)
+                    px = col * cell_w + (sample_w - thumb.width) // 2
+                    py = row * cell_h + 4
+                    rotation_canvas.paste(thumb, (px, py), thumb)
+                    rotation_draw.text((col * cell_w + 8, row * cell_h + 160),
+                                       f"{animation_name} / "
+                                       f"{'CCW' if col == 0 else 'CW'}",
+                                       fill=(255, 255, 255))
+        rotation_canvas.save(output_dir / "tvscreen-frame-rotation-check.jpg",
+                             quality=90)
 
     report = {
         "data_json_present": bool(raw),
