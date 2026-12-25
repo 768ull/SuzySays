@@ -1,25 +1,34 @@
-# SuzySays — vídeos da televisão
+# SuzySays — análise e reconstrução da televisão
 
-A compilação da televisão agora tem duas versões independentes, montadas com os arquivos originais do APK:
+## Estado atual
 
-- [**SuzySays-TV-Normal.mp4** — percurso com respostas corretas](https://github.com/768ull/SuzySays/releases/download/SuzySays/SuzySays-TV-Normal.mp4)
-- [**SuzySays-TV-Desobediencia.mp4** — percurso com a resposta incorreta / desobediência](https://github.com/768ull/SuzySays/releases/download/SuzySays/SuzySays-TV-Desobediencia.mp4)
+Os MP4s publicados anteriormente são **compilações preliminares e não devem ser considerados sincronizados com o jogo original**. Eles foram montados com uma associação aproximada entre falas e animações, sem reconstruir integralmente os eventos Construct que controlam a televisão. A publicação automática desses vídeos foi desativada até a reconstrução e validação da sequência oficial.
 
-Os manifestos de cada versão e o resumo da montagem também ficam anexados à [publicação SuzySays](https://github.com/768ull/SuzySays/releases/tag/SuzySays).
+## Fonte oficial usada
 
-## Correções de reprodução
+A referência é o `base.apk` anexado à release `SuzySays`. O APK contém o projeto Construct em `assets/www/data.json`, incluindo:
 
-- O áudio original das falas `ss_*.webm` é incluído no vídeo correspondente à cena, em vez de ser removido.
-- Cada capítulo começa com o áudio e a animação associados; os capítulos são unidos depois de codificados com a mesma taxa de quadros, resolução e parâmetros de áudio.
-- A sincronização dos pacotes de áudio é rebaseada e reamostrada, com preenchimento apenas de pequenas lacunas no final de cada fala.
-- Os quadros respeitam a duração individual declarada pelo Construct.
-- As animações respeitam o ponto `repeat_to`: depois da primeira passagem, repetem o trecho final correto, em vez de reiniciar indevidamente desde o primeiro quadro.
-- Sprites girados nos atlas são restaurados à orientação correta.
+- O objeto `TVScreen`, com 46 animações e os atlas WebP.
+- A folha de eventos `Map_Code`, grupo `Suzy_Progressions`, que controla a sequência principal da televisão.
+- A folha `SS_Game`, com as ramificações de sucesso e falha dos comandos.
+- Os arquivos de áudio `assets/www/media/ss_*.webm`, além dos efeitos `tv_bg`, `tv_glitch`, `tv_glitch_2` e `tvhum1`.
 
-## Como as versões são separadas
+Os arquivos `ss_*.webm` são faixas de áudio Opus, não vídeos com imagem. A imagem é produzida pelo objeto `TVScreen` a partir das animações de sprites.
 
-A versão normal inclui as respostas de sucesso registradas no evento da televisão (`ss_jumpongreen`, `ss_jumponblue` e `ss_playforreal`). A versão de desobediência usa a resposta de falha (`ss_oops_yellow`). O restante das falas da sequência da televisão é compartilhado.
+## Análise reproduzível
 
-O workflow `.github/workflows/build-suzysays-tv-video.yml` baixa o `base.apk`, recria as imagens a partir dos atlas WebP e publica os dois MP4s na release `SuzySays`.
+O script `scripts/analyze_suzysays_tv_playback.py` lê diretamente o APK e exporta:
 
-**Nota de sincronização:** cada fala original é alinhada ao seu capítulo e à sequência de animações correspondente. Isso corrige a dessincronização entre capítulos; não é uma edição manual de boca/fonema quadro a quadro.
+- Ordem real dos eventos e suas condições.
+- Nome e duração de cada áudio original, codec, canais, taxa de amostragem e SHA-256.
+- Ações que alteram a animação do objeto `TVScreen`, preservando as referências de expressão originais.
+- Todas as animações e todos os frames na ordem do projeto.
+- Velocidade, loop, repeat count, repeat-to, ping-pong e multiplicador de duração de cada frame.
+
+Execute o workflow manual **Analyze original SuzySays TV playback logic** para obter o artefato `suzysays-original-tv-playback-analysis`.
+
+## Regra para a nova montagem
+
+A montagem final não pode esticar animações para preencher a duração de uma fala, repetir todas as animações um número arbitrário de vezes ou adivinhar a animação associada a um nome de áudio. A sequência deve ser derivada dos eventos e das condições originais, incluindo as ramificações Normal e Desobediência. O áudio e os frames devem ser posicionados segundo a mesma linha temporal que o Construct executa.
+
+Os vídeos anteriores permanecem na release apenas como versões de teste; não são a entrega final.
