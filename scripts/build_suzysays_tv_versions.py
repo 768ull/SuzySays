@@ -20,8 +20,8 @@ WIDTH, HEIGHT = 1280, 960
 # normal compilation; the explicit command_fail / oops_yellow branch forms
 # the disobedience compilation.
 INTRO = [
-    ("ss_title", ["Static", "Insert", "StartGlitch", "Opening"]),
-    ("ss_sunflower_backtothemat", ["SuzySaysss"]),
+    ("ss_title", ["Opening"]),
+    ("ss_sunflower_backtothemat", ["Static", "Insert", "StartGlitch", "SuzySaysss"]),
     ("ss_hi_1", ["Hi_1"]),
     ("ss_hi_2", ["Hi_2", "Hi_3", "Hi_4", "Hi_5", "Hi_6"]),
     ("ss_tutorial", ["HowTo1", "HowTo2", "HowTo3", "HowTo4", "HowTo5", "HowTo6"]),
@@ -193,10 +193,26 @@ def build_chapter(audio_path: Path, animation_names: list[str], animations: dict
     frame_dir = work / f"frames_{output.stem}"
     frame_dir.mkdir(parents=True, exist_ok=True)
 
-    base, remainder = divmod(total_frames, len(animation_names))
+    # Allocate the spoken chapter across its animations in proportion to
+    # their authored playback lengths. Long sequences such as Opening are
+    # not shortened because several transition animations share the line.
+    weights = []
+    for name in animation_names:
+        anim = animations[name]
+        speed = float(anim[1] or FPS)
+        frame_units = sum(
+            float(frame[7]) if len(frame) > 7 and isinstance(frame[7], (int, float)) and frame[7] > 0 else 1.0
+            for frame in anim[7]
+        )
+        weights.append(max(0.25, frame_units / max(speed, 1.0)))
+    weight_total = sum(weights)
+    frame_targets = [int(total_frames * weight / weight_total) for weight in weights]
+    remainder = total_frames - sum(frame_targets)
+    for i in range(remainder):
+        frame_targets[i % len(frame_targets)] += 1
+
     written = 0
-    for pos, name in enumerate(animation_names):
-        frame_target = base + (1 if pos < remainder else 0)
+    for name, frame_target in zip(animation_names, frame_targets):
         indices = animation_frames(animations[name], frame_target)
         sources = image_map[name]
         for index in indices:
