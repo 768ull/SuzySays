@@ -15,6 +15,12 @@ A referência é o `base.apk` anexado à release `SuzySays`. O APK contém o pro
 
 Os arquivos `ss_*.webm` são faixas de áudio Opus, não vídeos com imagem. A imagem é produzida pelo objeto `TVScreen` a partir das animações de sprites.
 
+## Tela inicial de DVD restaurada
+
+A animação original `TVScreen > Insert` é a tela azul **INSERT DISC** com o disco no centro. Ela tem 8 quadros a 25 FPS. O evento inicial em `Map_Code` reproduz o efeito `dvd_insert` antes da fala `ss_title` e da animação `Opening`.
+
+O APK original continua contendo essa tela e sua lógica de evento; ela não foi apagada do jogo. A omissão estava na montagem dos vídeos. O script `scripts/build_suzysays_tv_versions.py` agora inclui a animação `Insert` e o áudio `dvd_insert` como primeiro capítulo de Normal e Desobediência.
+
 ## O que a análise já confirmou
 
 - A sequência principal contém 24 falas `ss_*`, acionadas por eventos e condições do jogo.
