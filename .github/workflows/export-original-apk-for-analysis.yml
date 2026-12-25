@@ -1,22 +1,25 @@
-name: Export original SuzySays APK for full analysis
+name: Analyze original SuzySays TV playback logic
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/export-original-apk-for-analysis.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  export-original-apk:
+  analyze-original-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - name: Download the exact APK from the SuzySays release
+      - name: Check out analysis scripts
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Download the exact original APK from the SuzySays release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -28,7 +31,21 @@ jobs:
           test -s original/base.apk
           sha256sum original/base.apk
 
-      - name: Upload the original APK for full project inspection
+      - name: Analyze the official Construct TV events, frames and audio
+        run: |
+          python3 scripts/analyze_suzysays_tv_playback.py \
+            --apk original/base.apk \
+            --out analysis
+
+      - name: Upload complete original playback analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: suzysays-original-tv-playback-analysis
+          path: analysis/tv_playback_analysis.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the exact source APK for reproducibility
         uses: actions/upload-artifact@v4
         with:
           name: suzysays-original-base-apk
