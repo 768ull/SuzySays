@@ -222,7 +222,6 @@ def build_chapter(audio_path: Path, animation_names: list[str], animations: dict
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(silent_video), "-i", str(audio_path),
         "-map", "0:v:0", "-map", "1:a:0",
-        "-vf", "setpts=PTS-STARTPTS",
         "-af", "aresample=async=1:first_pts=0,apad",
         "-t", f"{duration:.6f}",
         "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
