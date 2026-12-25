@@ -234,6 +234,188 @@ def build_video(chosen, output: Path, work: Path):
 
 
 
+
+def build_tv_animation_video(apk: Path, output: Path, work: Path,
+                             catalog_path: Path):
+    """Rebuild every TVScreen animation from Construct 3 sprite-atlas frames.
+
+    The animation declaration order and each animation's frame order are taken
+    directly from data.json. Rotated atlas entries are restored counter-clockwise
+    (the upright orientation validated by the crop-check preview). Looping
+    animations are played six times to produce a long compilation.
+    """
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    if not catalog:
+        raise RuntimeError("TVScreen animation catalog is empty.")
+
+    frame_root = work / "tv_frames"
+    segment_root = work / "tv_segments"
+    frame_root.mkdir(parents=True, exist_ok=True)
+    segment_root.mkdir(parents=True, exist_ok=True)
+    atlas_cache = {}
+    manifest_items = []
+    concat_entries = []
+    total_source_frames = 0
+    total_playback_frames = 0
+    total_duration = 0.0
+    fps_out = 25
+    width_out, height_out = 1280, 960
+
+    with zipfile.ZipFile(apk) as apk_zip:
+        archive_names = set(apk_zip.namelist())
+
+        for animation in sorted(catalog, key=lambda item: item["index"]):
+            name = animation["name"]
+            frames = animation["frames"]
+            if not frames:
+                continue
+
+            safe_name = re.sub(r"[^A-Za-z0-9_-]+", "_", name)
+            animation_dir = frame_root / f"{animation['index']:02d}_{safe_name}"
+            animation_dir.mkdir(parents=True, exist_ok=True)
+
+            for frame_index, meta in enumerate(frames):
+                image_name = meta["image"].replace("\\", "/")
+                archive_path = "assets/www/" + image_name.lstrip("/")
+                if archive_path not in archive_names:
+                    raise FileNotFoundError(
+                        f"TV frame atlas is missing from APK: {archive_path}"
+                    )
+                if image_name not in atlas_cache:
+                    atlas_cache[image_name] = Image.open(
+                        BytesIO(apk_zip.read(archive_path))
+                    ).convert("RGBA")
+                atlas = atlas_cache[image_name]
+
+                x = int(meta["x"])
+                y = int(meta["y"])
+                w = int(meta["width"])
+                h = int(meta["height"])
+                rotated = bool(meta.get("rotation_flag", False))
+
+                if rotated:
+                    # Construct's packed atlas stores the sprite rotated 90°.
+                    # Rotate the extracted pixels CCW to restore upright artwork.
+                    box = (x, y, x + h, y + w)
+                    if box[2] > atlas.width or box[3] > atlas.height:
+                        raise ValueError(
+                            f"Rotated frame exceeds atlas bounds: "
+                            f"{name} frame {frame_index}"
+                        )
+                    crop = atlas.crop(box).rotate(90, expand=True)
+                else:
+                    box = (x, y, x + w, y + h)
+                    if box[2] > atlas.width or box[3] > atlas.height:
+                        raise ValueError(
+                            f"Frame exceeds atlas bounds: {name} frame {frame_index}"
+                        )
+                    crop = atlas.crop(box)
+
+                if crop.size != (w, h):
+                    raise ValueError(
+                        f"Unexpected frame size in {name} #{frame_index}: "
+                        f"{crop.size}, expected {(w, h)}"
+                    )
+
+                # Composite transparent pixels over black, like a TV image.
+                background = Image.new("RGBA", crop.size, (0, 0, 0, 255))
+                background.alpha_composite(crop)
+                frame_path = animation_dir / f"frame_{frame_index:05d}.png"
+                background.convert("RGB").save(frame_path, optimize=True)
+
+            speed = float(animation.get("speed_fps") or 0)
+            is_loop = bool(animation.get("loop"))
+            repeats = 6 if is_loop else 1
+            hold_seconds = 2.0 if speed <= 0 else None
+            source_fps = max(1, int(round(speed))) if speed > 0 else fps_out
+
+            segment_path = segment_root / f"animation_{animation['index']:02d}.mp4"
+            if speed <= 0:
+                first_frame = animation_dir / "frame_00000.png"
+                command = [
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-loop", "1", "-framerate", str(fps_out),
+                    "-i", str(first_frame), "-t", str(hold_seconds),
+                    "-vf", f"scale={width_out}:{height_out}:flags=lanczos,"
+                           f"fps={fps_out},setsar=1,format=yuv420p",
+                    "-r", str(fps_out), "-an",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                    "-video_track_timescale", "25000",
+                    "-movflags", "+faststart", str(segment_path),
+                ]
+                one_pass_duration = hold_seconds
+            else:
+                command = [
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-framerate", str(source_fps),
+                    "-i", str(animation_dir / "frame_%05d.png"),
+                    "-vf", f"scale={width_out}:{height_out}:flags=lanczos,"
+                           f"fps={fps_out},setsar=1,format=yuv420p",
+                    "-r", str(fps_out), "-an",
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                    "-video_track_timescale", "25000",
+                    "-movflags", "+faststart", str(segment_path),
+                ]
+                one_pass_duration = len(frames) / source_fps
+
+            run(command)
+
+            duration = one_pass_duration * repeats
+            total_source_frames += len(frames)
+            total_playback_frames += len(frames) * repeats
+            total_duration += duration
+
+            for _ in range(repeats):
+                concat_entries.append(
+                    f"file '{segment_path.as_posix()}'\n"
+                )
+
+            manifest_items.append({
+                "sequence": len(manifest_items) + 1,
+                "animation_index_in_game": animation["index"],
+                "animation_name": name,
+                "source_frame_count": len(frames),
+                "playback_repeats": repeats,
+                "animation_speed_fps": speed,
+                "loop_enabled_in_game": is_loop,
+                "source_atlas_files": sorted({
+                    frame["image"] for frame in frames
+                }),
+                "restored_rotated_frames": sum(
+                    1 for frame in frames if frame.get("rotation_flag")
+                ),
+                "duration_seconds": round(duration, 3),
+                "segment": segment_path.name,
+            })
+
+    if not manifest_items:
+        raise RuntimeError("No frames were extracted from the TVScreen object.")
+
+    concat_file = work / "tv_concat.txt"
+    concat_file.write_text("".join(concat_entries), encoding="utf-8")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    run([
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-f", "concat", "-safe", "0", "-i", str(concat_file),
+        "-an", "-c:v", "copy", "-movflags", "+faststart", str(output),
+    ])
+
+    actual_duration = probe_duration(output)
+    summary = {
+        "animation_count": len(manifest_items),
+        "source_frame_count": total_source_frames,
+        "playback_frame_count_before_fps_conversion": total_playback_frames,
+        "output_fps": fps_out,
+        "output_resolution": f"{width_out}x{height_out}",
+        "repeat_policy": "Six playback passes for game-loop animations; one pass for non-loop animations.",
+        "ordering": "TVScreen animation declaration order and per-animation frame order from assets/www/data.json.",
+        "rotation": "Packed rotated sprites restored counter-clockwise (upright).",
+        "estimated_duration_seconds": round(total_duration, 3),
+        "actual_output_duration_seconds": round(actual_duration, 3),
+        "output_size_bytes": output.stat().st_size,
+    }
+    return manifest_items, summary
+
 def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
     """Export code references and a contact sheet of the TV animation atlases."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -519,23 +701,26 @@ def main():
         encoding="utf-8",
     )
 
-    if not chosen:
-        raise RuntimeError(
-            "No video-stream assets with Suzy Says TV-scene names were found. "
-            "The inventory includes media stream types and scanned source files."
-        )
-
+    # The source APK stores TV scenes as Construct 3 sprite animations,
+    # not as standalone video files. Rebuild every animation from its atlas.
     output = args.out / "SuzySays-TV-Scenes.mp4"
-    items = build_video(chosen, output, work)
-    total_duration = sum(x["duration_seconds"] for x in items)
+    catalog_path = args.out / "tvscreen_animation_catalog.json"
+    items, build_summary = build_tv_animation_video(
+        args.apk, output, work, catalog_path
+    )
     manifest = {
-        "title": "Suzy Says — cenas do programa exibido na televisão",
+        "title": "Suzy Says — compilação de todas as cenas da televisão",
         "source_apk": args.apk.name,
         "source_apk_size_bytes": args.apk.stat().st_size,
-        "scene_count": len(items),
-        "total_duration_seconds": round(total_duration, 3),
-        "ordering_source": order_source,
-        "code_reference_coverage": code_coverage,
+        "scene_count": build_summary["animation_count"],
+        "source_frame_count": build_summary["source_frame_count"],
+        "total_playback_frame_count": build_summary["playback_frame_count_before_fps_conversion"],
+        "total_duration_seconds": build_summary["actual_output_duration_seconds"],
+        "ordering_source": build_summary["ordering"],
+        "repeat_policy": build_summary["repeat_policy"],
+        "rotation": build_summary["rotation"],
+        "output_resolution": build_summary["output_resolution"],
+        "output_fps": build_summary["output_fps"],
         "output_file": output.name,
         "scenes": items,
     }
@@ -543,12 +728,17 @@ def main():
         json.dumps(manifest, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
+    (args.out / "video_build_summary.json").write_text(
+        json.dumps(build_summary, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
     print(json.dumps({
         "output": str(output),
-        "scene_count": len(items),
-        "duration_seconds": round(total_duration, 3),
+        "scene_count": build_summary["animation_count"],
+        "source_frame_count": build_summary["source_frame_count"],
+        "duration_seconds": build_summary["actual_output_duration_seconds"],
         "size_bytes": output.stat().st_size,
-        "ordering_source": order_source,
+        "ordering_source": build_summary["ordering"],
     }, ensure_ascii=False))
 
 
