@@ -1,21 +1,25 @@
-# SuzySays — cenas da televisão
+# SuzySays — vídeos da televisão
 
-O vídeo consolidado é reconstruído diretamente dos quadros das 46 animações do objeto `TVScreen` no `data.json` do APK.
+A compilação da televisão agora tem duas versões independentes, montadas com os arquivos originais do APK:
 
-## Vídeo
+- [**SuzySays-TV-Normal.mp4** — percurso com respostas corretas](https://github.com/768ull/SuzySays/releases/download/SuzySays/SuzySays-TV-Normal.mp4)
+- [**SuzySays-TV-Desobediencia.mp4** — percurso com a resposta incorreta / desobediência](https://github.com/768ull/SuzySays/releases/download/SuzySays/SuzySays-TV-Desobediencia.mp4)
 
-- [**SuzySays-TV-Scenes.mp4** — 4 min 12 s, 1280 × 960](https://github.com/768ull/SuzySays/releases/download/SuzySays/SuzySays-TV-Scenes.mp4)
-- [Manifesto das cenas — sequência, quadros e duração](https://github.com/768ull/SuzySays/releases/download/SuzySays/scene_manifest.json)
-- [Inventário das mídias do APK](https://github.com/768ull/SuzySays/releases/download/SuzySays/media_inventory.json)
+Os manifestos de cada versão e o resumo da montagem também ficam anexados à [publicação SuzySays](https://github.com/768ull/SuzySays/releases/tag/SuzySays).
 
-## Como a montagem foi feita
+## Correções de reprodução
 
-- 46 animações e 1.036 quadros originais extraídos dos 12 atlas WebP da televisão.
-- Ordem das animações e dos quadros preservada conforme a declaração do objeto `TVScreen` em `assets/www/data.json`.
-- Animações configuradas em loop no jogo repetidas seis vezes para formar uma compilação longa.
-- Sprites empacotados girados restaurados para a orientação correta.
-- Vídeo 4:3, 1280 × 960, 25 fps, duração validada de 252,4 segundos.
+- O áudio original das falas `ss_*.webm` é incluído no vídeo correspondente à cena, em vez de ser removido.
+- Cada capítulo começa com o áudio e a animação associados; os capítulos são unidos depois de codificados com a mesma taxa de quadros, resolução e parâmetros de áudio.
+- A sincronização dos pacotes de áudio é rebaseada e reamostrada, com preenchimento apenas de pequenas lacunas no final de cada fala.
+- Os quadros respeitam a duração individual declarada pelo Construct.
+- As animações respeitam o ponto `repeat_to`: depois da primeira passagem, repetem o trecho final correto, em vez de reiniciar indevidamente desde o primeiro quadro.
+- Sprites girados nos atlas são restaurados à orientação correta.
 
-**Áudio:** o MP4 é visual e sem áudio. O APK guarda as falas e músicas em arquivos WebM de áudio separados; eles não foram misturados porque o código não forneceu uma sincronização de tempo confiável para todas as cenas.
+## Como as versões são separadas
 
-O workflow `.github/workflows/build-suzysays-tv-video.yml` baixa o `base.apk`, extrai os atlas e monta o vídeo. O manifesto registra cada animação, seus quadros, repetições e duração.
+A versão normal inclui as respostas de sucesso registradas no evento da televisão (`ss_jumpongreen`, `ss_jumponblue` e `ss_playforreal`). A versão de desobediência usa a resposta de falha (`ss_oops_yellow`). O restante das falas da sequência da televisão é compartilhado.
+
+O workflow `.github/workflows/build-suzysays-tv-video.yml` baixa o `base.apk`, recria as imagens a partir dos atlas WebP e publica os dois MP4s na release `SuzySays`.
+
+**Nota de sincronização:** cada fala original é alinhada ao seu capítulo e à sequência de animações correspondente. Isso corrige a dessincronização entre capítulos; não é uma edição manual de boca/fonema quadro a quadro.
