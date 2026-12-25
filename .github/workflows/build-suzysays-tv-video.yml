@@ -62,6 +62,7 @@ jobs:
             work/output/data.json
             work/output/suzysaystext.json
             work/output/tvscreen-sheet-preview.jpg
+            work/output/tvscreen-frame-rotation-check.jpg
           if-no-files-found: ignore
           retention-days: 30
 
