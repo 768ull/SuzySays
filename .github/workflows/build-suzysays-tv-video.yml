@@ -57,6 +57,8 @@ jobs:
             work/output/media_inventory.json
             work/output/scene_manifest.json
             work/output/tvscreen_analysis.json
+            work/output/tvscreen_object.json
+            work/output/tvscreen_animation_catalog.json
             work/output/tvscreen-sheet-preview.jpg
           if-no-files-found: ignore
           retention-days: 30
