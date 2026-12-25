@@ -1,6 +1,12 @@
 name: Analyze original SuzySays TV playback logic
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/analyze_suzysays_tv_playback.py"
+      - ".github/workflows/export-original-apk-for-analysis.yml"
   workflow_dispatch:
 
 permissions:
