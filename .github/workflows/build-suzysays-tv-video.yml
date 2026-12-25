@@ -56,6 +56,7 @@ jobs:
           path: |
             work/output/media_inventory.json
             work/output/scene_manifest.json
+            work/output/video_build_summary.json
             work/output/tvscreen_analysis.json
             work/output/tvscreen_object.json
             work/output/tvscreen_animation_catalog.json
