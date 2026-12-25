@@ -241,6 +241,11 @@ def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
         names = apk_zip.namelist()
         data_path = "assets/www/data.json"
         raw = apk_zip.read(data_path).decode("utf-8", errors="ignore") if data_path in names else ""
+        if raw:
+            (output_dir / "data.json").write_text(raw, encoding="utf-8")
+        text_path = "assets/www/suzysaystext.json"
+        if text_path in names:
+            (output_dir / "suzysaystext.json").write_bytes(apk_zip.read(text_path))
         image_names = sorted(
             n for n in names
             if n.casefold().startswith("assets/www/images/tvscreen-sheet")
