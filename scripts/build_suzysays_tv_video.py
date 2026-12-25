@@ -311,7 +311,7 @@ def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
                 if in_string:
                     if escaped:
                         escaped = False
-                    elif char == "\\\\":
+                    elif char == "\\":
                         escaped = True
                     elif char == '"':
                         in_string = False
