@@ -20,12 +20,12 @@ WIDTH, HEIGHT = 1280, 960
 # normal compilation; the explicit command_fail / oops_yellow branch forms
 # the disobedience compilation.
 INTRO = [
-    ("ss_title", ["Opening"]),
+    ("ss_title", ["Static", "Insert", "StartGlitch", "Opening"]),
     ("ss_sunflower_backtothemat", ["SuzySaysss"]),
     ("ss_hi_1", ["Hi_1"]),
     ("ss_hi_2", ["Hi_2", "Hi_3", "Hi_4", "Hi_5", "Hi_6"]),
     ("ss_tutorial", ["HowTo1", "HowTo2", "HowTo3", "HowTo4", "HowTo5", "HowTo6"]),
-    ("ss_jumponred", ["Command", "Play1", "Play2"]),
+    ("ss_jumponred", ["Command", "Wait", "Play1", "Play2"]),
 ]
 NORMAL_BRANCH = [
     ("ss_jumpongreen", ["Win", "Play1", "Play2"]),
@@ -33,7 +33,7 @@ NORMAL_BRANCH = [
     ("ss_playforreal", ["Win", "Play1", "Play2"]),
 ]
 DISOBEDIENCE_BRANCH = [
-    ("ss_oops_yellow", ["Fail", "Oops1", "Oops2"]),
+    ("ss_oops_yellow", ["Fail", "Oops1", "Oops2", "Crashout", "Error"]),
 ]
 STORY = [
     ("ss_sunflower_goon", ["Wow", "GlitchA"]),
@@ -46,10 +46,10 @@ STORY = [
     ("ss_comebacktome", ["Visitor3"]),
     ("ss_ourfun", ["Look1", "Look2"]),
     ("ss_hide", ["HS1"]),
-    ("ss_hideandseek", ["HS1", "HS2", "HS3"]),
+    ("ss_hideandseek", ["Bedroom", "HS1", "HS2", "HS3"]),
     ("ss_4candles", ["Candles1", "Candles2"]),
     ("ss_symbols", ["Symbols"]),
-    ("ss_stop", ["SSStop"]),
+    ("ss_stop", ["SSStop", "Blank"]),
 ]
 
 
