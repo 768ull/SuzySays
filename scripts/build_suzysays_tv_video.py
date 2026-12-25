@@ -367,7 +367,7 @@ def build_tv_animation_video(apk: Path, output: Path, work: Path,
 
             for _ in range(repeats):
                 concat_entries.append(
-                    f"file '{segment_path.as_posix()}'\n"
+                    f"file '{segment_path.resolve().as_posix()}'\n"
                 )
 
             manifest_items.append({
