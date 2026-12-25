@@ -118,8 +118,8 @@ def main() -> None:
                         continue
 
                     audio_actions = []
+                    ss_audio_actions = []
                     tv_actions = []
-                    other_audio_actions = []
                     for action_index, action in enumerate(node[7] or []):
                         if not isinstance(action, list) or len(action) < 7:
                             continue
@@ -146,10 +146,9 @@ def main() -> None:
                                     "expression_refs": expression_refs(parameters),
                                     "raw_parameters": parameters,
                                 }
+                                audio_actions.append(entry)
                                 if filename.startswith("ss_"):
-                                    audio_actions.append(entry)
-                                elif filename.startswith("tv_") or filename == "tvhum1":
-                                    other_audio_actions.append(entry)
+                                    ss_audio_actions.append(entry)
                         if object_index == tv_index and action_id == 60:
                             tv_actions.append({
                                 "action_index": action_index,
@@ -158,7 +157,7 @@ def main() -> None:
                                 "raw_parameters": parameters,
                             })
 
-                    if audio_actions or tv_actions or other_audio_actions:
+                    if audio_actions or tv_actions:
                         events.append({
                             "event_sheet": sheet_name,
                             "group_path": path,
@@ -166,8 +165,8 @@ def main() -> None:
                             "event_index": index,
                             "event_id": node[5],
                             "conditions": node[6] or [],
-                            "ss_audio_actions": audio_actions,
-                            "tv_background_or_glitch_audio_actions": other_audio_actions,
+                            "all_audio_actions": audio_actions,
+                            "ss_audio_actions": ss_audio_actions,
                             "tvscreen_set_animation_actions": tv_actions,
                             "subevent_count": len(node[8]) if len(node) > 8 and isinstance(node[8], list) else 0,
                         })
@@ -180,8 +179,6 @@ def main() -> None:
             if not member.startswith("assets/www/media/") or not member.lower().endswith(".webm"):
                 continue
             stem = Path(member).stem
-            if not (stem.startswith("ss_") or stem.startswith("tv_") or stem == "tvhum1"):
-                continue
             audio_inventory.append({
                 "file": member,
                 **probe_audio(apk, member, work),
@@ -203,7 +200,7 @@ def main() -> None:
             "event_sheet_actions_in_original_order": events,
             "original_audio_inventory": audio_inventory,
             "important_methodology": [
-                "Audio filenames, action order, event conditions, and TVScreen actions are read directly from the APK.",
+                "All Audio-object actions across all event sheets, action order, event conditions, and TVScreen actions are read directly from the APK.",
                 "All TVScreen frames retain their exact source order and atlas rectangle.",
                 "Frame duration multipliers, animation speed, loop, repeat count, repeat-to frame, and ping-pong flags are preserved.",
                 "Expression references for Set animation are kept verbatim; no animation name is guessed from an expression ID.",
