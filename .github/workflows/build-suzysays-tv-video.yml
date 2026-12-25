@@ -1,13 +1,6 @@
 name: Build synchronized SuzySays TV videos
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "scripts/build_suzysays_tv_versions.py"
-      - ".github/workflows/build-suzysays-tv-video.yml"
-      - "media/README.md"
   workflow_dispatch:
 
 permissions:
