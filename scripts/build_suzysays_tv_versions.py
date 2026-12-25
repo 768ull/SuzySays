@@ -16,6 +16,12 @@ FPS = 25
 WIDTH, HEIGHT = 1280, 960
 
 # These groups mirror the TV narration events in Map_Code / Suzy_Progressions.
+# The original Map_Code opening starts with TVScreen animation "Insert" and
+# the dvd_insert sound before the ss_title / Opening narration.
+DVD_INTRO = [
+    ("dvd_insert", ["Insert"]),
+]
+
 # The successful command branches (green, blue and play-for-real) form the
 # normal compilation; the explicit command_fail / oops_yellow branch forms
 # the disobedience compilation.
@@ -90,7 +96,7 @@ def extract_audio(apk_zip: zipfile.ZipFile, audio_dir: Path) -> dict[str, Path]:
     result = {}
     for name in apk_zip.namelist():
         lower = name.casefold()
-        if not lower.startswith("assets/www/media/ss_") or not lower.endswith(".webm"):
+        if not (lower.startswith("assets/www/media/ss_") or Path(name).stem.casefold() == "dvd_insert") or not lower.endswith(".webm"):
             continue
         stem = Path(name).stem
         target = audio_dir / Path(name).name
@@ -322,18 +328,18 @@ def main():
         catalog = tv_object[7]
         animations = {item[0]: item for item in catalog}
         audio = extract_audio(apk_zip, work / "audio")
-        required = INTRO + NORMAL_BRANCH + DISOBEDIENCE_BRANCH + STORY
+        required = DVD_INTRO + INTRO + NORMAL_BRANCH + DISOBEDIENCE_BRANCH + STORY
         required_names = {name for _, names in required for name in names}
         image_map = prepare_animation_images(
             apk_zip, animations, required_names, work / "animation_frames"
         )
 
     normal = build_version(
-        "Normal", INTRO + NORMAL_BRANCH + STORY,
+        "Normal", DVD_INTRO + INTRO + NORMAL_BRANCH + STORY,
         audio, animations, image_map, args.out, work
     )
     disobedience = build_version(
-        "Desobediencia", INTRO + DISOBEDIENCE_BRANCH + STORY,
+        "Desobediencia", DVD_INTRO + INTRO + DISOBEDIENCE_BRANCH + STORY,
         audio, animations, image_map, args.out, work
     )
     (args.out / "video_build_summary.json").write_text(
