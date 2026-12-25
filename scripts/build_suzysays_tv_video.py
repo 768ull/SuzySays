@@ -292,6 +292,84 @@ def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
     else:
         root_keys = []
 
+
+    # Export the complete Construct 3 TVScreen object: animation names,
+    # playback speeds, looping flags, and exact atlas rectangles.
+    tv_object = None
+    tv_anim_catalog = []
+    if raw:
+        token = '["TVScreen",'
+        pos = raw.find(token)
+        if pos >= 0:
+            start = pos
+            depth = 0
+            in_string = False
+            escaped = False
+            end = None
+            for cursor in range(start, len(raw)):
+                char = raw[cursor]
+                if in_string:
+                    if escaped:
+                        escaped = False
+                    elif char == "\\\\":
+                        escaped = True
+                    elif char == '"':
+                        in_string = False
+                    continue
+                if char == '"':
+                    in_string = True
+                elif char == "[":
+                    depth += 1
+                elif char == "]":
+                    depth -= 1
+                    if depth == 0:
+                        end = cursor + 1
+                        break
+            if end:
+                try:
+                    tv_object = json.loads(raw[start:end])
+                    animations = tv_object[7] if len(tv_object) > 7 else []
+                    for anim_index, animation in enumerate(animations or []):
+                        if not isinstance(animation, list) or len(animation) < 8:
+                            continue
+                        frames = animation[7] or []
+                        tv_anim_catalog.append({
+                            "index": anim_index,
+                            "name": animation[0],
+                            "speed_fps": animation[1],
+                            "loop": animation[2],
+                            "repeat_count": animation[3],
+                            "repeat_to": animation[4],
+                            "ping_pong": animation[5],
+                            "animation_id": animation[6],
+                            "frame_count": len(frames),
+                            "frames": [
+                                {
+                                    "image": frame[0],
+                                    "x": frame[2],
+                                    "y": frame[3],
+                                    "width": frame[4],
+                                    "height": frame[5],
+                                    "duration_frames": frame[6] if len(frame) > 6 else None,
+                                }
+                                for frame in frames
+                                if isinstance(frame, list) and len(frame) >= 6
+                            ],
+                        })
+                except (json.JSONDecodeError, TypeError, IndexError):
+                    tv_object = None
+                    tv_anim_catalog = []
+
+    if tv_object is not None:
+        (output_dir / "tvscreen_object.json").write_text(
+            json.dumps(tv_object, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    (output_dir / "tvscreen_animation_catalog.json").write_text(
+        json.dumps(tv_anim_catalog, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
     preview_path = output_dir / "tvscreen-sheet-preview.jpg"
     thumb_w, thumb_h = 300, 190
     cell_w, cell_h = 320, 230
