@@ -27,7 +27,7 @@ jobs:
       - name: Install FFmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg python3-pil
 
       - name: Download the APK attached to the SuzySays release
         env:
@@ -56,6 +56,8 @@ jobs:
           path: |
             work/output/media_inventory.json
             work/output/scene_manifest.json
+            work/output/tvscreen_analysis.json
+            work/output/tvscreen-sheet-preview.jpg
           if-no-files-found: ignore
           retention-days: 30
 
