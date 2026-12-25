@@ -123,7 +123,7 @@ def crop_frame(apk_zip: zipfile.ZipFile, meta: list, atlas_cache: dict, cache_di
         raise ValueError(f"Unexpected sprite dimensions: got {image.size}, expected {(w, h)}")
     bg = Image.new("RGBA", image.size, (0, 0, 0, 255))
     bg.alpha_composite(image)
-    target = cache_dir / f"{len(list(cache_dir.glob('frame_*.png'))):06d}.png"
+    target = cache_dir / f"frame_{len(list(cache_dir.glob('frame_*.png'))):06d}.png"
     bg.convert("RGB").save(target, optimize=True)
     return target
 
