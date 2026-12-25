@@ -434,7 +434,7 @@ def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
             with Image.open(BytesIO(atlas_payload)) as atlas:
                 x, y = int(frame_meta["x"]), int(frame_meta["y"])
                 w, h = int(frame_meta["width"]), int(frame_meta["height"])
-                rotated_flag = bool(frame_meta.get("rotated"))
+                rotated_flag = bool(frame_meta.get("rotation_flag"))
                 if rotated_flag and x + h <= atlas.width and y + w <= atlas.height:
                     rect = (x, y, x + h, y + w)
                     raw_crop = atlas.crop(rect)
