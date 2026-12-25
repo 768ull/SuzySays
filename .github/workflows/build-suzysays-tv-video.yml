@@ -31,7 +31,7 @@ jobs:
 
       - name: Download the APK attached to the SuzySays release
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p work/apk
           gh release download SuzySays \
@@ -71,7 +71,7 @@ jobs:
           fail_on_unmatched_files: true
           overwrite_files: true
         env:
-          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Fail visibly when the APK contains no identifiable TV scenes
         if: steps.build.outcome != 'success'
