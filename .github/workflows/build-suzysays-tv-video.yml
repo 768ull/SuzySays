@@ -1,0 +1,81 @@
+name: Build SuzySays TV scenes MP4
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/build_suzysays_tv_video.py"
+      - ".github/workflows/build-suzysays-tv-video.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: suzysays-tv-video
+  cancel-in-progress: false
+
+jobs:
+  build-tv-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Download the APK attached to the SuzySays release
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p work/apk
+          gh release download SuzySays \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "base.apk" \
+            --dir work/apk
+          test -s work/apk/base.apk
+
+      - name: Extract scenes and build the MP4
+        id: build
+        continue-on-error: true
+        run: |
+          python3 scripts/build_suzysays_tv_video.py \
+            --apk work/apk/base.apk \
+            --out work/output
+
+      - name: Save extraction inventory for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suzysays-tv-media-inventory
+          path: |
+            work/output/media_inventory.json
+            work/output/scene_manifest.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Attach MP4 and scene manifest to the SuzySays release
+        if: steps.build.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: SuzySays
+          files: |
+            work/output/SuzySays-TV-Scenes.mp4
+            work/output/scene_manifest.json
+            work/output/media_inventory.json
+          fail_on_unmatched_files: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fail visibly when the APK contains no identifiable TV scenes
+        if: steps.build.outcome != 'success'
+        run: |
+          echo "The APK could not be converted into a TV-scene video."
+          echo "Open the suzysays-tv-media-inventory artifact to inspect the extracted media."
+          exit 1
