@@ -17,6 +17,8 @@ import sys
 import zipfile
 from collections import Counter
 from pathlib import Path, PurePosixPath
+from io import BytesIO
+from PIL import Image, ImageDraw
 
 VIDEO_EXTS = {".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
@@ -231,6 +233,114 @@ def build_video(chosen, output: Path, work: Path):
     return manifest_items
 
 
+
+def create_tvscreen_diagnostics(apk: Path, output_dir: Path):
+    """Export code references and a contact sheet of the TV animation atlases."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(apk) as apk_zip:
+        names = apk_zip.namelist()
+        data_path = "assets/www/data.json"
+        raw = apk_zip.read(data_path).decode("utf-8", errors="ignore") if data_path in names else ""
+        image_names = sorted(
+            n for n in names
+            if n.casefold().startswith("assets/www/images/tvscreen-sheet")
+            and n.casefold().endswith(".webp")
+        )
+        image_bytes = [(n, apk_zip.read(n)) for n in image_names]
+
+    contexts = []
+    seen_positions = set()
+    for match in re.finditer("tvscreen", raw, re.IGNORECASE):
+        pos = match.start()
+        if any(abs(pos - old_pos) < 350 for old_pos in seen_positions):
+            continue
+        seen_positions.add(pos)
+        contexts.append(raw[max(0, pos - 600):min(len(raw), pos + 1800)])
+        if len(contexts) >= 40:
+            break
+
+    matching_nodes = []
+    if raw:
+        try:
+            document = json.loads(raw)
+            def walk(node, path="$"):
+                if len(matching_nodes) >= 100:
+                    return
+                if isinstance(node, dict):
+                    for key, value in node.items():
+                        child_path = f"{path}.{key}"
+                        key_match = "tvscreen" in str(key).casefold()
+                        value_match = isinstance(value, str) and "tvscreen" in value.casefold()
+                        if key_match or value_match:
+                            try:
+                                preview = json.dumps(value, ensure_ascii=False)[:2500]
+                            except TypeError:
+                                preview = str(value)[:2500]
+                            matching_nodes.append({
+                                "path": child_path,
+                                "key": str(key),
+                                "value_preview": preview,
+                            })
+                        walk(value, child_path)
+                elif isinstance(node, list):
+                    for index, value in enumerate(node):
+                        walk(value, f"{path}[{index}]")
+            walk(document)
+            root_keys = list(document.keys()) if isinstance(document, dict) else []
+        except (json.JSONDecodeError, RecursionError):
+            root_keys = []
+    else:
+        root_keys = []
+
+    preview_path = output_dir / "tvscreen-sheet-preview.jpg"
+    thumb_w, thumb_h = 300, 190
+    cell_w, cell_h = 320, 230
+    columns = 3
+    rows = max(1, (len(image_bytes) + columns - 1) // columns)
+    canvas = Image.new("RGB", (columns * cell_w, rows * cell_h), (24, 24, 24))
+    draw = ImageDraw.Draw(canvas)
+    image_report = []
+    for index, (name, payload) in enumerate(image_bytes):
+        try:
+            with Image.open(BytesIO(payload)) as source:
+                dimensions = list(source.size)
+                frame = source.convert("RGBA")
+                frame.thumbnail((thumb_w, thumb_h), Image.Resampling.LANCZOS)
+                image_report.append({
+                    "path": name,
+                    "dimensions": dimensions,
+                    "size_bytes": len(payload),
+                })
+                x = (index % columns) * cell_w
+                y = (index // columns) * cell_h
+                image_x = x + (cell_w - frame.width) // 2
+                image_y = y + 4
+                canvas.paste(frame, (image_x, image_y), frame)
+                draw.text((x + 8, y + 198), Path(name).name, fill=(255, 255, 255))
+        except Exception as error:
+            image_report.append({
+                "path": name,
+                "size_bytes": len(payload),
+                "error": str(error),
+            })
+    canvas.save(preview_path, quality=88)
+
+    report = {
+        "data_json_present": bool(raw),
+        "data_json_bytes": len(raw.encode("utf-8")),
+        "data_json_root_keys": root_keys,
+        "tvscreen_occurrence_contexts": contexts,
+        "tvscreen_related_json_nodes": matching_nodes,
+        "tvscreen_images": image_report,
+        "preview": preview_path.name,
+    }
+    (output_dir / "tvscreen_analysis.json").write_text(
+        json.dumps(report, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--apk", required=True, type=Path)
@@ -266,8 +376,10 @@ def main():
         "selected_tv_scene_media_count": len(chosen),
         "ordering_source": order_source,
         "code_reference_coverage": code_coverage,
+        "all_media_assets": inventory,
     }
     args.out.mkdir(parents=True, exist_ok=True)
+    tvscreen_report = create_tvscreen_diagnostics(args.apk, args.out)
     (args.out / "media_inventory.json").write_text(
         json.dumps(inventory_report, ensure_ascii=False, indent=2),
         encoding="utf-8",
